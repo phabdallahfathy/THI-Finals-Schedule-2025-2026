@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>جداول الامتحانات - المعاهد الفنية الصحية</title>
+    <!-- استيراد خط عربي حديث ومناسب للقراءة -->
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --primary-color: #0056b3; /* أزرق داكن وقور */
+            --secondary-color: #e3f2fd; /* أزرق فاتح جداً للخلفيات */
+            --accent-color: #009688; /* تيل مريح للعين */
+            --text-color: #333333;
+            --white: #ffffff;
+            --border-color: #dddddd;
+            --shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            --transition: all 0.4s ease;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent; /* إزالة لون النقر الأزرق في الموبايل */
+        }
+
+        body {
+            font-family: 'Cairo', sans-serif;
+            background-color: #f4f7f6;
+            color: var(--text-color);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* --- الهيدر الرئيسي --- */
+        header {
+            background-color: var(--primary-color);
+            color: var(--white);
+            padding: 10px 15px; /* تصغير الحواف للموبايل */
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            z-index: 100;
+            height: 60px;
+            flex-shrink: 0;
+        }
+
+        .header-title h1 {
+            font-size: 1rem;
+            font-weight: 700;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .header-title p {
+            font-size: 0.75rem;
+            opacity: 0.9;
+            display: none; /* إخفاء السطر الفرعي في الشاشات الصغيرة جداً لتوفير المساحة */
+        }
+
+        .header-controls button {
+            background: rgba(255, 255, 255, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.4);
+            color: white;
+            padding: 6px 12px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-family: inherit;
+            transition: var(--transition);
+            font-size: 0.9rem;
+        }
+
+        .header-controls button:hover {
+            background: rgba(255, 255, 255, 0.4);
+        }
+
+        /* --- منطقة العرض (الشرائح) --- */
+        main {
+            flex: 1;
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center; /* توسيط عمودي */
+            padding: 10px; /* تبديل 20px بـ 10px للموبايل */
+            overflow: hidden;
+        }
+
+        .slide {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            padding: 20px 10px;
+            opacity: 0;
+            visibility: hidden;
+            transform: scale(0.98); /* تصغير بسيط للتأثير */
+            transition: var(--transition);
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start; /* محاذاة للأعلى للسماح بالتمرير */
+            align-items: center;
+        }
+
+        .slide.active {
+            opacity: 1;
+            visibility: visible;
+            transform: scale(1);
+            z-index: 10;
+        }
+
+        /* --- بطاقة الشريحة --- */
+        .slide-card {
+            background: var(--white);
+            width: 100%;
+            max-width: 900px;
+            border-radius: 15px;
+            box-shadow: var(--shadow);
+            padding: 20px;
+            border-top: 6px solid var(--accent-color);
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            max-height: calc(100vh - 140px); /* حساب ارتفاع الهيدر والفوتر لمنع الخروج */
+            overflow-y: auto;
+            overflow-x: hidden; /* التمرير الأفقي يكون داخل حاوية الجدول فقط */
+            position: relative;
+        }
+
+        .slide-header {
+            text-align: center;
+            margin-bottom: 20px;
+            border-bottom: 2px solid var(--secondary-color);
+            padding-bottom: 15px;
+            flex-shrink: 0; /* منع تقليل حجم الهيدر */
+        }
+
+        .slide-header h2 {
+            color: var(--primary-color);
+            font-size: 1.4rem;
+            margin-bottom: 5px;
+        }
+
+        .slide-header h3 {
+            color: var(--accent-color);
+            font-size: 1.1rem;
+            margin-bottom: 5px;
+        }
+
+        .slide-header p {
+            color: #666;
+            font-size: 0.9rem;
+        }
+
+        /* --- تصميم الجدول والتمرير --- */
+        .table-wrapper {
+            width: 100%;
+            overflow-x: auto; /* تفعيل التمرير الأفقي هنا */
+            -webkit-overflow-scrolling: touch; /* سلاسة التمرير في iOS */
+            padding-bottom: 15px; /* مسافة للسلايدر لي لا يغطي النص */
+            margin-bottom: 20px; /* مسافة إضافية في الأسفل حتى لا يغطي الفوتر الجدول */
+            flex-shrink: 0;
+        }
+
+        table {
+            width: 100%;
+            /* هذا هو التعديل الأهم: فرض عرض أدنى للجدول ليظل مقروءاً */
+            min-width: 600px; 
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+
+        thead {
+            background-color: var(--secondary-color);
+        }
+
+        th, td {
+            padding: 12px 10px;
+            text-align: center;
+            border-bottom: 1px solid var(--border-color);
+            font-size: 0.9rem;
+            white-space: nowrap; /* منع التفاف النص ليظل في سطر واحد للقراءة */
+        }
+
+        th {
+            color: var(--primary-color);
+            font-weight: 700;
+            font-size: 0.9rem;
+        }
+
+        tbody tr:nth-child(even) {
+            background-color: #fafafa;
+        }
+
+        tbody tr:hover {
+            background-color: #f0f8ff;
+        }
+
+        /* --- شريحة الغلاف --- */
+        #intro-slide .intro-content {
+            text-align: center;
+            margin-top: 50px;
+        }
+
+        #intro-slide h1 {
+            font-size: 2rem;
+            color: var(--primary-color);
+            margin-bottom: 20px;
+        }
+
+        #intro-slide p {
+            font-size: 1.2rem;
+            color: #555;
+            margin-bottom: 40px;
+        }
+
+        .start-btn {
+            background-color: var(--accent-color);
+            color: white;
+            padding: 15px 40px;
+            border: none;
+            border-radius: 50px;
+            font-size: 1.1rem;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0, 150, 136, 0.3);
+            transition: var(--transition);
+        }
+
+        .start-btn:active {
+            transform: scale(0.95);
+        }
+
+        /* --- أدوات التحكم السفلية --- */
+        .controls {
+            position: fixed;
+            bottom: 15px; /* رفع الفوتر قليلاً */
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(5px);
+            padding: 10px 20px;
+            border-radius: 30px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            display: flex;
+            gap: 15px;
+            z-index: 100;
+            width: 90%;
+            max-width: 350px;
+            justify-content: space-between;
+        }
+
+        .nav-btn {
+            background: var(--primary-color);
+            border: none;
+            color: white;
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            transition: var(--transition);
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+
+        .nav-btn:active {
+            transform: scale(0.9);
+        }
+
+        .nav-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        .slide-indicator {
+            display: flex;
+            align-items: center;
+            font-weight: bold;
+            color: var(--text-color);
+            font-size: 1rem;
+        }
+
+        /* --- القائمة الجانبية للتنقل السريع --- */
+        .sidebar {
+            position: fixed;
+            right: -280px;
+            top: 0;
+            width: 280px;
+            height: 100%;
+            background: white;
+            box-shadow: -5px 0 15px rgba(0,0,0,0.1);
+            z-index: 200;
+            padding: 20px;
+            transition: right 0.3s ease;
+            overflow-y: auto;
+        }
+
+        .sidebar.open {
+            right: 0;
+        }
+
+        .sidebar-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 10px;
+        }
+
+        .sidebar-list {
+            list-style: none;
+        }
+
+        .sidebar-list li {
+            padding: 12px;
+            margin-bottom: 5px;
+            background: #f9f9f9;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: var(--transition);
+            font-size: 0.9rem;
+        }
+
+        .sidebar-list li:hover, .sidebar-list li.active-link {
+            background: var(--secondary-color);
+            color: var(--primary-color);
+            font-weight: bold;
+        }
+
+        .overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 150;
+            display: none;
+        }
+
+        .overlay.active {
+            display: block;
+        }
+
+        /* Responsive Adjustments */
+        @media (min-width: 769px) {
+            .header-title p { display: block; }
+            .slide { padding: 40px; }
+            .slide-card { padding: 30px; border-top-width: 6px; }
+            .slide-header h2 { font-size: 1.8rem; }
+            .slide-header h3 { font-size: 1.2rem; }
+            th, td { padding: 15px; font-size: 1rem; }
+            #intro-slide h1 { font-size: 3rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- الهيدر -->
+    <header>
+        <div class="header-title">
+            <h1>جداول امتحانات التحريري</h1>
+            <p>دبلوم المعاهد الفنية الصحية - الترم الثاني 2025/2026</p>
+        </div>
+        <div class="header-controls">
+            <button onclick="toggleSidebar()">☰ القائمة</button>
+        </div>
+    </header>
+
+    <!-- المحتوى الرئيسي (الشرائح) -->
+    <main id="slider-container">
+        
+        <!-- شريحة الغلاف -->
+        <section class="slide active" id="intro-slide">
+            <div class="slide-card" style="justify-content: center; align-items: center; overflow: visible; background: transparent; box-shadow: none;">
+                <div class="intro-content" style="background: white; padding: 40px; border-radius: 15px; box-shadow: var(--shadow); width: 100%;">
+                    <h1>جداول الامتحانات النهائية</h1>
+                    <p>دبلوم المعاهد الفنية الصحية<br>الترم الثاني للعام الدراسي 2025/2026</p>
+                    <button class="start-btn" onclick="nextSlide()">تصفح الجداول</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- الشعبة 1: فني التمريض -->
+        <section class="slide">
+            <div class="slide-card">
+                <div class="slide-header">
+                    <h2>جدول امتحانات التحريري</h2>
+                    <h3>شعبة فني التمريض</h3>
+                    <p>الترم الثاني 2025/2026</p>
+                </div>
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>التاريخ</th>
+                                <th>المادة</th>
+                                <th>المدة</th>
+                                <th>من</th>
+                                <th>إلى</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>الأربعاء 3/6/2026</td><td>الإدارة فى التمريض</td><td>ساعتين</td><td>10</td><td>12</td></tr>
+                            <tr><td>السبت 6/6/2026</td><td>تمريض الصحة النفسية</td><td>ساعتين</td><td>10</td><td>12</td></tr>
+                            <tr><td>الاثنين 8/6/2026</td><td>تمريض صحة مجتمع</td><td>ساعتين</td><td>10</td><td>12</td></tr>
+                            <tr><td>الأربعاء 10/6/2026</td><td>تمريض مسنين</td><td>ساعتين</td><td>10</td><td>12</td></tr>
+                            <tr><td>السبت 13/6/2026</td><td>وبائيات</td><td>ساعتين</td><td>10</td><td>12</td></tr>
+                            <tr><td>الاثنين 15/6/2026</td><td>لغة إنجليزية</td><td>ساعتين</td><td>10</td><td>12</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- الشعبة 2: فني التسجيل الطبي -->
+        <section class="slide">
+            <div class="slide-card">
+                <div class="slide-header">
+                    <h2>جدول امتحانات التحريري</h2>
+                    <h3>شعبة فني التسجيل الطبي والإحصاء</h3>
+                    <p>الترم الثاني 2025/2026</p>
+                </div>
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>التاريخ</th>
+                                <th>المادة</th>
+                                <th>المدة</th>
+                                <th>من</th>
+                                <th>إلى</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>الأربعاء 3/6/2026</td><td>إحصائيات صحية تطبيقية</td><td>ساعتين</td><td>1</td><td>3</td></tr>
+                            <tr><td>السبت 6/6/2026</td><td>إدخال وتحليل البيانات</td><td>3 ساعات</td><td>1</td><td>4</td></tr>
+                            <tr><td>الاثنين 8/6/2026</td><td>حاسب آلي متقدم</td><td>ساعتين</td><td>1</td><td>3</td></tr>
+                            <tr><td>الأربعاء 10/6/2026</td><td>الترميز والفهرسة والتصنيف الدولي للأمراض</td><td>3 ساعات</td><td>1</td><td>4</td></tr>
+                            <tr><td>السبت 13/6/2026</td><td>لغة إنجليزية</td><td>ساعتين</td><td>1</td><td>3</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- الشعبة 3: فني الأشعة والتصوير الطبي -->
+        <section class="slide">
+            <div class="slide-card">
+                <div class="slide-header">
+                    <h2>جدول امتحانات التحريري</h2>
+                    <h3>شعبة فني الأشعة والتصوير الطبي</h3>
+                    <p>الترم الثاني 2025/2026</p>
+                </div>
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>التاريخ</th>
+                                <th>المادة</th>
+                                <th>المدة</th>
+                                <th>من</th>
+                                <th>إلى</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>الخميس 4/6/2026</td><td>تكنولوجيا التصوير الإشعاعي (2)</td><td>3 ساعات</td><td>10</td><td>1</td></tr>
+                            <tr><td>الأحد 7/6/2026</td><td>صيانة اجهزة الأشعة</td><td>ساعتين</td><td>10</td><td>12</td></tr>
+                            <tr><td>الثلاثاء 9/6/2026</td><td>تقنيات العلاج الإشعاعي</td><td>3 ساعات</td><td>10</td><td>1</td></tr>
+                            <tr><td>الخميس 11/6/2026</td><td>مبادئ الطب النووي</td><td>ساعتين</td><td>10</td><td>12</td></tr>
+                            <tr><td>الأحد 14/6/2026</td><td>لغة إنجليزية</td><td>ساعتين</td><td>10</td><td>12</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- الشعبة 4: فني رعاية حرجة وطوارئ -->
+        <section class="slide">
+            <div class="slide-card">
+                <div class="slide-header">
+                    <h2>جدول امتحانات التحريري</h2>
+                    <h3>شعبة فني رعاية حرجة وطوارئ</h3>
+                    <p>الترم الثاني 2025/2026</p>
+                </div>
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>التاريخ</th>
+                                <th>المادة</th>
+                                <th>المدة</th>
+                                <th>من</th>
+                                <th>إلى</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>الخميس 4/6/2026</td><td>تقنيات الرعاية التنفسية والقلب</td><td>3 ساعات</td><td>10</td><td>1</td></tr>
+                            <tr><td>الأحد 7/6/2026</td><td>أدوية الرعاية الحرجة والطوارئ</td><td>ساعتين</td><td>10</td><td>12</td></tr>
+                            <tr><td>الثلاثاء 9/6/2026</td><td>اجهزة طبية واتصالات</td><td>3 ساعات</td><td>10</td><td>1</td></tr>
+                            <tr><td>الخميس 11/6/2026</td><td>تقنيات الرعاية الحرجة والطوارئ</td><td>ساعتين</td><td>10</td><td>12</td></tr>
+                            <tr><td>الأحد 14/6/2026</td><td>لغة إنجليزية</td><td>ساعتين</td><td>10</td><td>12</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- الشعبة 5: فني مراقب صحي -->
+        <section class="slide">
+            <div class="slide-card">
+                <div class="slide-header">
+                    <h2>جدول امتحانات التحريري</h2>
+                    <h3>شعبة فني مراقب صحي</h3>
+                    <p>الترم الثاني 2025/2026</p>
+                </div>
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>التاريخ</th>
+                                <th>المادة</th>
+                                <th>المدة</th>
+                                <th>من</th>
+                                <th>إلى</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>الخميس 4/6/2026</td><td>ترصد الأمراض المعدية</td><td>3 ساعات</td><td>10</td><td>1</td></tr>
+                            <tr><td>الأحد 7/6/2026</td><td>صحة مهنية وصناعية</td><td>ساعتين</td><td>10</td><td>12</td></tr>
+                            <tr><td>الثلاثاء 9/6/2026</td><td>مراقبة أغذية</td><td>3 ساعات</td><td>10</td><td>1</td></tr>
+                            <tr><td>الخميس 11/6/2026</td><td>طب شرعي وسموم</td><td>ساعة</td><td>10</td><td>11</td></tr>
+                            <tr><td>الأحد 14/6/2026</td><td>لغة إنجليزية</td><td>ساعتين</td><td>10</td><td>12</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- الشعبة 6: فني الأسنان -->
+        <section class="slide">
+            <div class="slide-card">
+                <div class="slide-header">
+                    <h2>جدول امتحانات التحريري</h2>
+                    <h3>شعبة فني الأسنان</h3>
+                    <p>الترم الثاني 2025/2026</p>
+                </div>
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>التاريخ</th>
+                                <th>المادة</th>
+                                <th>المدة</th>
+                                <th>من</th>
+                                <th>إلى</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>الخميس 4/6/2026</td><td>مواد صناعة الأسنان (2)</td><td>ساعتين</td><td>2</td><td>4</td></tr>
+                            <tr><td>الأحد 7/6/2026</td><td>صناعة اطقم الأسنان الجزئية</td><td>3 ساعات</td><td>1</td><td>4</td></tr>
+                            <tr><td>الثلاثاء 9/6/2026</td><td>أجهزة تقويم الأسنان</td><td>ساعتين</td><td>2</td><td>4</td></tr>
+                            <tr><td>الخميس 11/6/2026</td><td>الهيكل المعدني للاطقم الجزئية</td><td>3 ساعات</td><td>1</td><td>4</td></tr>
+                            <tr><td>الأحد 14/6/2026</td><td>لغة إنجليزية</td><td>ساعتين</td><td>1</td><td>3</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- الشعبة 7: فني المختبرات -->
+        <section class="slide">
+            <div class="slide-card">
+                <div class="slide-header">
+                    <h2>جدول امتحانات التحريري</h2>
+                    <h3>شعبة فني المختبرات</h3>
+                    <p>الترم الثاني 2025/2026</p>
+                </div>
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>التاريخ</th>
+                                <th>المادة</th>
+                                <th>المدة</th>
+                                <th>من</th>
+                                <th>إلى</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>الخميس 4/6/2026</td><td>باثولوجيا الأنسجة التطبيقية</td><td>ساعتين</td><td>2</td><td>4</td></tr>
+                            <tr><td>الأحد 7/6/2026</td><td>كيمياء اكلينيكية</td><td>3 ساعات</td><td>1</td><td>4</td></tr>
+                            <tr><td>الثلاثاء 9/6/2026</td><td>تقنيات تحاليل الدم (2)</td><td>ساعتين</td><td>2</td><td>4</td></tr>
+                            <tr><td>الخميس 11/6/2026</td><td>أمراض وتحاليل المناعة</td><td>3 ساعات</td><td>1</td><td>4</td></tr>
+                            <tr><td>الأحد 14/6/2026</td><td>لغة إنجليزية</td><td>ساعتين</td><td>1</td><td>3</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- الشعبة 8: فني صيانة الأجهزة الطبية -->
+        <section class="slide">
+            <div class="slide-card">
+                <div class="slide-header">
+                    <h2>جدول امتحانات التحريري</h2>
+                    <h3>شعبة فني صيانة الأجهزة الطبية</h3>
+                    <p>الترم الثاني 2025/2026</p>
+                </div>
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>التاريخ</th>
+                                <th>المادة</th>
+                                <th>المدة</th>
+                                <th>من</th>
+                                <th>إلى</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>الخميس 4/6/2026</td><td>الحساسات ومحولات الطاقة</td><td>ساعتين</td><td>2</td><td>4</td></tr>
+                            <tr><td>الأحد 7/6/2026</td><td>صيانة الأجهزة والمعدات الطبية</td><td>3 ساعات</td><td>1</td><td>4</td></tr>
+                            <tr><td>الثلاثاء 9/6/2026</td><td>أجهزة القياس (2)</td><td>ساعتين</td><td>2</td><td>4</td></tr>
+                            <tr><td>الخميس 11/6/2026</td><td>ورش وتقارير فنية</td><td>3 ساعات</td><td>1</td><td>4</td></tr>
+                            <tr><td>الأحد 14/6/2026</td><td>لغة إنجليزية</td><td>ساعتين</td><td>1</td><td>3</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- أزرار التحكم -->
+    <div class="controls">
+        <button class="nav-btn" onclick="prevSlide()" id="prevBtn" title="السابق">❯</button>
+        <span class="slide-indicator" id="slideIndicator">1 / 9</span>
+        <button class="nav-btn" onclick="nextSlide()" id="nextBtn" title="التالي">❮</button>
+    </div>
+
+    <!-- القائمة الجانبية -->
+    <div class="overlay" id="overlay" onclick="toggleSidebar()"></div>
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <h3>اختر الشعبة</h3>
+            <span style="cursor:pointer; font-size:1.5rem;" onclick="toggleSidebar()">✕</span>
+        </div>
+        <ul class="sidebar-list">
+            <li onclick="goToSlide(0)">الرئيسية</li>
+            <li onclick="goToSlide(1)">فني التمريض</li>
+            <li onclick="goToSlide(2)">فني التسجيل الطبي</li>
+            <li onclick="goToSlide(3)">فني الأشعة والتصوير الطبي</li>
+            <li onclick="goToSlide(4)">فني رعاية حرجة وطوارئ</li>
+            <li onclick="goToSlide(5)">فني مراقب صحي</li>
+            <li onclick="goToSlide(6)">فني الأسنان</li>
+            <li onclick="goToSlide(7)">فني المختبرات</li>
+            <li onclick="goToSlide(8)">فني صيانة الأجهزة الطبية</li>
+        </ul>
+    </aside>
+
+    <script>
+        // المتغيرات الأساسية
+        let currentSlide = 0;
+        const slides = document.querySelectorAll('.slide');
+        const totalSlides = slides.length;
+        const prevBtn = document.getElementById('prevBtn');
+        const nextBtn = document.getElementById('nextBtn');
+        const slideIndicator = document.getElementById('slideIndicator');
+        const sidebar = document.getElementById('sidebar');
+        const overlay = document.getElementById('overlay');
+        const sidebarLinks = document.querySelectorAll('.sidebar-list li');
+
+        // دالة تحديث العرض
+        function updateSlide() {
+            slides.forEach((slide, index) => {
+                slide.classList.remove('active');
+                if (index === currentSlide) {
+                    slide.classList.add('active');
+                }
+            });
+
+            // تحديث حالة الأزرار
+            prevBtn.disabled = currentSlide === 0;
+            nextBtn.disabled = currentSlide === totalSlides - 1;
+
+            // تحديث الرقم
+            slideIndicator.textContent = `${currentSlide + 1} / ${totalSlides}`;
+
+            // تحديث القائمة الجانبية
+            sidebarLinks.forEach((link, index) => {
+                link.classList.remove('active-link');
+                if (index === currentSlide) {
+                    link.classList.add('active-link');
+                }
+            });
+        }
+
+        // الانتقال للتالي
+        function nextSlide() {
+            if (currentSlide < totalSlides - 1) {
+                currentSlide++;
+                updateSlide();
+            }
+        }
+
+        // الانتقال للسابق
+        function prevSlide() {
+            if (currentSlide > 0) {
+                currentSlide--;
+                updateSlide();
+            }
+        }
+
+        // الانتقال لشريحة محددة (من القائمة الجانبية)
+        function goToSlide(index) {
+            currentSlide = index;
+            updateSlide();
+            toggleSidebar(); // إغلاق القائمة بعد الاختيار
+        }
+
+        // فتح وإغلاق القائمة الجانبية
+        function toggleSidebar() {
+            sidebar.classList.toggle('open');
+            overlay.classList.toggle('active');
+        }
+
+        // دعم لوحة المفاتيح (الأسهم)
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft') {
+                nextSlide();
+            } else if (e.key === 'ArrowRight') {
+                prevSlide();
+            } else if (e.key === 'Escape') {
+                if(sidebar.classList.contains('open')) toggleSidebar();
+            }
+        });
+
+        // التشغيل الأولي
+        updateSlide();
+
+    </script>
+</body>
+</html>
